@@ -1,0 +1,54 @@
+/* GEODE content analysis: editor panel and post list columns. */
+.geode-analysis h4 {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	margin: 14px 0 6px;
+}
+.geode-analysis ul {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+.geode-analysis li {
+	display: flex;
+	align-items: flex-start;
+	gap: 8px;
+	margin: 4px 0;
+}
+.geode-analysis li .geode-dot {
+	margin-top: 5px;
+}
+.geode-analysis-busy .geode-analysis-body {
+	opacity: 0.6;
+}
+.geode-dot {
+	display: inline-block;
+	flex: 0 0 10px;
+	width: 10px;
+	height: 10px;
+	margin-right: 3px;
+	border-radius: 50%;
+	vertical-align: middle;
+}
+.geode-good {
+	background: #2e7d32;
+}
+.geode-ok {
+	background: #e65100;
+}
+.geode-bad {
+	background: #c62828;
+}
+.geode-none {
+	background: #a7aaad;
+}
+.geode-cornerstone {
+	color: #e65100;
+}
+.column-geode_seo {
+	width: 5em;
+}
+.column-geode_links {
+	width: 6.5em;
+}

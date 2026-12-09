@@ -1,0 +1,9 @@
+/.git
+/.github
+/.wordpress-org
+.distignore
+.gitignore
+.gitattributes
+README.md
+README.de.md
+CITATION.cff

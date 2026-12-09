@@ -1,0 +1,15 @@
+/* GEODE admin pages. Loaded on GEODE pages only (Admin::enqueue). */
+.geode-repeat { border: 1px solid #dcdcde; background: #fff; padding: 4px 16px 12px; margin: 0 0 12px; max-width: 960px; }
+.geode-repeat .form-table th { width: 180px; }
+.geode-schema-table td,
+.geode-schema-table th { vertical-align: top; }
+.geode-schema-table code { word-break: break-all; }
+/* First steps at the top of the overview (Tools::overview_steps). */
+.geode-first-steps { background: #fff; border: 1px solid #c3c4c7; border-left: 4px solid #ed8924; padding: 4px 16px 14px; margin: 16px 0 8px; max-width: 960px; }
+.geode-first-steps-count { font-weight: 400; opacity: .7; font-size: 13px; margin-left: 6px; }
+.geode-first-steps form { margin-top: 10px; }
+/* AI access (AiAccess): commands and values to copy. */
+.geode-code { background: #072328; color: #fff; padding: 12px; max-width: 900px; white-space: pre-wrap; word-break: break-all; }
+.geode-ai-created { max-width: 960px; padding-bottom: 8px; }
+.geode-ai-created .form-table th { width: 180px; }
+.geode-ai-link { margin-top: 24px; }
