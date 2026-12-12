@@ -55,9 +55,18 @@ final class Meta extends Module {
 			TemplatePreview::init();
 			// Before the generic save handler (priority 10), see save_templates().
 			add_action( 'admin_post_geode_save', array( __CLASS__, 'save_templates' ), 1 );
+			add_action( 'geode/overview', array( __CLASS__, 'render_title_tag_hint' ), 3 );
 			return;
 		}
 		Frontend::init();
+	}
+
+	/** Overview: the theme prints the title with wp_title() (no title-tag support), GEODE sets it through that filter. */
+	public static function render_title_tag_hint(): void {
+		if ( ! current_user_can( Installer::CAP_MANAGE ) || Frontend::theme_supports_title_tag() || ! self::output_enabled() ) {
+			return;
+		}
+		echo '<div class="notice notice-info inline geode-title-tag-hint"><p>' . esc_html__( 'Your theme does not declare title-tag support and prints the title with wp_title(). GEODE sets its titles through that function. If the browser tab shows more than the GEODE title, for example the site name twice, the theme adds that text around wp_title() in its header template.', 'geode' ) . '</p></div>';
 	}
 
 	/**

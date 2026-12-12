@@ -57,7 +57,7 @@ final class Api {
 		return array(
 			'geode/get-connections'    => array(
 				'label'       => __( 'Get connections and analytics', 'geode' ),
-				'description' => 'Verification codes, Plausible Analytics and the analytics services Matomo, Google Analytics 4 (ga4), Google Tag Manager (gtm) and Google Ads (google_ads): all stored settings, the state of every service as GEODE > Connections shows it (off, incomplete, blocked = needs consent but no WP Consent API is active, no_consent_plugin = WP Consent API without a consent plugin, consent = loads after consent through the WP Consent API, active = loads for every visitor, other_plugin = another plugin adds it, GEODE adds nothing), its consent category and the consent setup (WP Consent API, consent plugin found, consent_required, Google Consent Mode, editors left out).',
+				'description' => 'Verification codes, Plausible Analytics and the analytics services Matomo, Google Analytics 4 (ga4), Google Tag Manager (gtm) and Google Ads (google_ads): all stored settings, the state of every service as GEODE > Connections shows it (off, incomplete, blocked = needs consent but no WP Consent API is active, no_consent_plugin = WP Consent API without a consent plugin, consent = loads after consent through the WP Consent API, active = loads for every visitor, other_plugin = another plugin adds it, GEODE adds nothing), its consent category and the consent setup (WP Consent API, consent plugin found, borlabs_cookie = Borlabs Cookie is active, which does not report to the WP Consent API: services that need consent belong into Borlabs there, consent_required, Google Consent Mode, editors left out).',
 				'readonly'    => true,
 				'capability'  => Installer::CAP_MANAGE,
 				'execute'     => array( __CLASS__, 'get' ),
@@ -143,6 +143,7 @@ final class Api {
 			'consent'    => array(
 				'wp_consent_api'           => Tracking::consent_api_active(),
 				'consent_plugin_found'     => Tracking::consent_plugin_found(),
+				'borlabs_cookie'           => Tracking::borlabs_active(),
 				'state'                    => $state,
 				'consent_required'         => (bool) Settings::get( Connections::ID, 'consent_required' ),
 				'google_consent_mode'      => (bool) Settings::get( Connections::ID, 'consent_mode' ),

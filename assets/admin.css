@@ -13,3 +13,9 @@
 .geode-ai-created { max-width: 960px; padding-bottom: 8px; }
 .geode-ai-created .form-table th { width: 180px; }
 .geode-ai-link { margin-top: 24px; }
+/* Search Console hint on the overview while Site Kit is not ready (SearchConsole::render_overview_hint). */
+.geode-gsc-hint { background: #fff; border: 1px solid #c3c4c7; padding: 4px 16px 10px; margin: 16px 0; max-width: 960px; }
+/* Change log page (Admin\History, 1.4.0). */
+.geode-history-table { max-width: 1200px; }
+.geode-history-table td.geode-history-value { word-break: break-word; max-width: 320px; }
+.geode-history-table form { margin: 0; }

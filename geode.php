@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       GEODE – SEO & GEO by taismo
  * Description:       SEO and AI visibility in one clean graph: meta data, structured data, sitemaps, robots.txt, llms.txt and redirects. Built to be used by humans and by AI agents alike.
- * Version:           1.3.0
+ * Version:           1.4.0
  * Requires at least: 6.5
  * Requires PHP:      7.4
  * Author:            taismo
@@ -14,7 +14,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'GEODE_VERSION', '1.3.0' );
+define( 'GEODE_VERSION', '1.4.0' );
 define( 'GEODE_FILE', __FILE__ );
 define( 'GEODE_DIR', plugin_dir_path( __FILE__ ) );
 define( 'GEODE_URL', plugin_dir_url( __FILE__ ) );

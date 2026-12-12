@@ -1,0 +1,19 @@
+/* GEODE: Search Console data through Site Kit (SearchConsole.php, search-console.js). Overview and editor box. */
+.geode-gsc { background: #fff; border: 1px solid #c3c4c7; padding: 4px 16px 14px; margin: 16px 0; max-width: 960px; }
+.geode-gsc-post { margin: 0 0 8px; border: 1px solid #dcdcde; padding: 6px 10px; max-width: none; }
+.geode-gsc-post summary { cursor: pointer; font-weight: 600; }
+.geode-gsc-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin: 12px 0; }
+.geode-gsc-tile { border: 1px solid #dcdcde; padding: 10px 12px; }
+.geode-gsc-label { display: block; color: #50575e; font-size: 12px; }
+.geode-gsc-value { display: block; font-size: 22px; line-height: 1.4; }
+.geode-gsc-change { font-weight: 600; }
+.geode-gsc-change.is-better { color: #007017; }
+.geode-gsc-change.is-worse { color: #b32d2e; }
+.geode-gsc-before { color: #50575e; font-size: 12px; }
+.geode-gsc-tables { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
+.geode-gsc-table caption { text-align: left; font-weight: 600; padding: 4px 0 6px; }
+.geode-gsc-table th.num,
+.geode-gsc-table td.num { text-align: right; white-space: nowrap; }
+.geode-gsc-table td:first-child { word-break: break-word; }
+.geode-gsc-message.is-error { color: #b32d2e; }
+.geode-gsc-source { margin-top: 12px; }

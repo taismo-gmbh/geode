@@ -4,7 +4,7 @@ Tags: seo, ai seo, llms.txt, schema, generative engine optimization
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.3.0
+Stable tag: 1.4.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -56,7 +56,7 @@ To see the result on any page, use the free [schema markup checker for Chrome](h
 * **Crawl optimization:** switch off author, date and format archives and attachment pages, remove the category base, switch off feeds, clean up the head, URL parameters and the internal search, add a source line to RSS items.
 * **Redirects:** 301, 302, 307, 308, 410 and 451, regular expressions, a 404 log, automatic redirects when a URL changes and a check of all internal links.
 * **IndexNow** (optional), **maintenance mode** with the correct 503 status, **verification codes** for Google, Bing, Baidu, Yandex, Ahrefs and Pinterest.
-* **Tools:** first steps checklist, export and import of all settings, file editor for .htaccess and robots.txt with automatic rollback.
+* **Tools:** first steps checklist, change log with one-click undo, export and import of all settings, file editor for .htaccess and robots.txt with automatic rollback.
 
 **Analytics and tracking (optional)**
 
@@ -66,6 +66,10 @@ To see the result on any page, use the free [schema markup checker for Chrome](h
 * **Plausible and Matomo without cookies** need no consent. Plausible: paste the snippet, the script address or your domain; outbound links, file downloads and 404 pages with one switch each (404 pages send the event "404" with the path as property); the current script (`pa-….js` with `plausible.init()`) and the older `script.js` both work, also self-hosted and behind a proxy. Matomo: Matomo Cloud or your own server.
 * **Your own visits stay out:** logged-in users who can edit posts are not counted (on by default). Nothing is added in the admin area, in feeds or in previews.
 * **Nothing counted twice.** If Site Kit by Google, GTM4WP, the Matomo plugins or the official Plausible Analytics plugin already add a service, GEODE leaves it out and says so.
+
+**Search Console data (through Site Kit by Google)**
+
+* **Clicks, impressions, CTR and average position** of the last 28 days against the 28 days before, with top search queries and top pages, on the GEODE overview; the figures of each page in the editor. Read through [Site Kit by Google](https://wordpress.org/plugins/google-site-kit/) with your login: GEODE stores no Google access and no data, and names the next step if Site Kit is not ready.
 
 **Switching from Yoast SEO**
 
@@ -111,11 +115,15 @@ Yes. GEODE generates `/llms.txt` on request from your published pages, groups th
 
 = Can I block or allow AI crawlers? =
 
-Yes. GEODE writes the rules for GPTBot, ClaudeBot, PerplexityBot, Google-Extended and other AI crawlers into your robots.txt, with one switch per crawler.
+Yes. Under GEODE > robots.txt & llms.txt every AI crawler has its own switch (allow or block), for example GPTBot, ClaudeBot, PerplexityBot and Google-Extended; crawlers set to "block" get their own group with `Disallow: /` in your robots.txt. The button "Block AI training crawlers" sets all training crawlers except Google-Extended: Google also uses Google-Extended to ground answers in Gemini, and blocking it can keep your pages out of Gemini answers. You can still block it with its own switch. Google Search is not affected either way.
 
 = Can GEODE take over from Yoast SEO? =
 
-Yes. GEODE handles search appearance, structured data, sitemaps, crawl optimization, content analysis and breadcrumbs, imports your Yoast SEO data and adds redirects, a 404 log, llms.txt and AI crawler control. Connections to Search Console data, Semrush and Wincher will follow in updates.
+Yes. GEODE handles search appearance, structured data, sitemaps, crawl optimization, content analysis and breadcrumbs, imports your Yoast SEO data and adds redirects, a 404 log, llms.txt and AI crawler control. Search Console data comes through Site Kit by Google, like in Yoast SEO. Planned for later updates: a direct connection to Search Console and connections to SE Ranking, Semrush and SISTRIX.
+
+= Does GEODE show Search Console data? =
+
+Yes, through the free plugin Site Kit by Google. Install Site Kit, sign in with Google there and connect Search Console. The GEODE overview page then shows clicks, impressions, CTR and average position of the last 28 days compared with the 28 days before, the top search queries and the top pages; the GEODE box in the editor shows the figures of the page you edit. GEODE stores no Google access and no data: your browser asks Site Kit on your own site with your login, and Site Kit decides who may see the data. Users who did not sign in with Google themselves need Site Kit's dashboard sharing for Search Console. AI agents get the same data with the ability `geode/get-search-console`, as long as their user has access in Site Kit.
 
 = Can I use GEODE together with Yoast SEO? =
 
@@ -156,6 +164,10 @@ Yes. Under GEODE > Connections > Analytics & tracking switch the service on and 
 = How does GEODE handle cookie consent? =
 
 Services that set cookies or serve advertising (Google Analytics 4, Google Tag Manager, Google Ads, Matomo with cookies) load only after the visitor agreed. GEODE asks the WP Consent API in the visitor's browser, so cached pages stay correct: Google Analytics 4 waits for the category "statistics", Google Ads for "marketing", Tag Manager for the category you choose (default "marketing"), Matomo with cookies for "statistics". If the visitor agrees later, the service loads right then. Install the WP Consent API plugin and a consent plugin that supports it. Without them, "Load only after consent" (on by default) keeps these services off and the Connections page says so; switch it off only if you obtain consent another way. GEODE also sends Google Consent Mode v2 signals: "denied" by default in the EEA, the UK and Switzerland, updated from the consent plugin. Switch them off if your consent plugin sends them itself. Plausible and Matomo without cookies need no consent. Developers can change the decision per service with the filter `geode/analytics/consent`.
+
+= Does GEODE work with Borlabs Cookie? =
+
+Borlabs Cookie does not report consent to the WP Consent API, so GEODE cannot ask it. Add Google Analytics 4, Google Ads and Google Tag Manager as services in Borlabs Cookie instead (its service library has ready-made services for them, and Borlabs sends the Google Consent Mode v2 signals itself) and leave them off in GEODE. GEODE recognizes an active Borlabs Cookie and says so on GEODE > Connections instead of asking for the WP Consent API. Plausible and Matomo without cookies need no consent and work in GEODE alongside Borlabs.
 
 = Why is there a GEODE comment in my page source? =
 
@@ -200,11 +212,25 @@ For the following four services the same applies: GEODE itself sends nothing fro
 
 **Google Ads** (GEODE > Connections, off by default, consent category "marketing"). The visitor's browser loads the Google tag from https://www.googletagmanager.com/gtag/js (shared with Google Analytics 4) and sends page views and conversions to Google for conversion tracking and remarketing: page address, referrer, information about the browser and device, ad click IDs, IDs stored in cookies (such as `_gcl_au`) and, like every web request, the IP address. Google Ads is a service of Google LLC (for the EEA and Switzerland: Google Ireland Limited): terms and conditions https://support.google.com/adspolicy/answer/54818, privacy policy https://policies.google.com/privacy, how Google uses information from sites that use its services https://policies.google.com/technologies/partner-sites
 
+**Google Search Console through Site Kit by Google** (only while Site Kit is active and connected). GEODE does not contact Google itself. When you open the Search Console data in GEODE, or an AI agent calls `geode/get-search-console`, Site Kit requests it from the Search Console API with the Google account connected there: date range, list type and, for one page, its address. GEODE stores nothing. Google terms of service https://policies.google.com/terms, privacy policy https://policies.google.com/privacy, Site Kit by Google https://sitekit.withgoogle.com/
+
 After you save .htaccess in the file editor, GEODE requests your own home page once to check that it still answers. No other site is contacted.
 
 The MCP server only answers requests of AI agents you connect yourself; it does not contact any external service.
 
 == Changelog ==
+
+= 1.4.0 =
+
+* Search Console data through Site Kit by Google: the GEODE overview page shows clicks, impressions, CTR and average position of the last 28 days compared with the 28 days before, the top search queries and the top pages. The GEODE box in the editor has a section "Search Console" with the figures and top search queries of the page; it loads when you open it.
+* GEODE reads the data through Site Kit's own interface with the login of the current user, so Site Kit's rights apply: administrators who signed in with Google, and other roles through Site Kit's dashboard sharing. GEODE stores no Google access and no data.
+* If Site Kit is missing, not active, not set up or the user has no access, the overview page and GEODE > Connections say so and link the next step.
+* New ability `geode/get-search-console` for AI agents (read only): the same figures for the whole site or one published post, for 1 to 240 days.
+* New page GEODE > Change log: every logged change (settings, SEO data of posts and terms, redirects) with date, user, source, before and after, and an "Undo" button per entry. The undo uses the same rights as the change itself and is logged, too. Editors see the entries of the posts they may edit.
+* robots.txt page: a real switch per AI crawler (allow or block) under the text, stored in the same settings the abilities and the Yoast import use. Groups in your text that only block AI crawlers are shown as these switches and move out of the text when you save. The switches now also apply when you edit the robots.txt as your own text; a crawler your text already blocks is not repeated.
+* The button "Block AI training crawlers" no longer includes Google-Extended. Google also uses it to ground answers in Gemini, and blocking it can keep your pages out of Gemini answers. Google-Extended can still be blocked with its own switch, which explains this. New button "Allow all AI crawlers".
+* Titles for themes without title-tag support: GEODE now also sets the title through the `wp_title` filter (priority 15, like Yoast SEO), so themes that print `<title><?php wp_title(); ?></title>` show the GEODE title without the theme's separator. Only for these themes and not in feeds; the overview page says when it applies.
+* Borlabs Cookie: Borlabs does not report consent to the WP Consent API. When Borlabs Cookie is active, GEODE > Connections no longer asks for the WP Consent API but recommends adding Google Analytics 4, Google Ads and Google Tag Manager as services in Borlabs Cookie. The ability `geode/get-connections` reports it as `borlabs_cookie`.
 
 = 1.3.0 =
 

@@ -5,7 +5,8 @@
  * consent through the WP Consent API and Google Consent Mode v2 (class Tracking, snippet reader Snippets).
  * The page has two sections in one form (verification codes, analytics & tracking); the generic save handler of Admin
  * stores what the handlers of this module leave in the request. Abilities geode/get-connections and
- * geode/update-connections (class Api).
+ * geode/update-connections (class Api). Since 1.4.0 Search Console data through Site Kit by Google (class SearchConsole:
+ * overview, section on the Connections page, editor box, ability geode/get-search-console).
  *
  * @package Geode
  */
@@ -74,6 +75,7 @@ final class Connections extends Module {
 			add_action( 'admin_post_geode_save', array( __CLASS__, 'save_verification' ), 1 );
 			add_action( 'admin_post_geode_save', array( Plausible::class, 'save' ), 2 );
 			add_action( 'admin_post_geode_save', array( Tracking::class, 'save' ), 3 );
+			SearchConsole::register_admin();
 			return;
 		}
 		add_action( 'geode/head', array( __CLASS__, 'head' ), 5 );
@@ -165,7 +167,7 @@ final class Connections extends Module {
 	}
 
 	public function abilities(): array {
-		return Api::definitions( $this->settings_fields() );
+		return array_merge( Api::definitions( $this->settings_fields() ), SearchConsole::abilities() );
 	}
 
 	/* ------------------------------------------------------------------
@@ -195,6 +197,7 @@ final class Connections extends Module {
 		Tracking::render_section( $fields );
 		submit_button();
 		echo '</form>';
+		SearchConsole::render_connections_section();
 		return true;
 	}
 

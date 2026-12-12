@@ -385,6 +385,36 @@ final class Tracking {
 	}
 
 	/**
+	 * Borlabs Cookie is active (1.4.0, PLUGIN-21). Borlabs does not report consent to the WP Consent API (checked
+	 * 12.12.2026: neither the Borlabs changelog up to 3.5.2 nor the readme of the WP Consent API 2.1.0 mention it), so
+	 * GEODE cannot ask it for consent. Borlabs brings its own services for Google Analytics, Google Ads and Google Tag
+	 * Manager and sends Google Consent Mode v2 itself (borlabs.io/kb/google-consent-mode-v2/). Detected by its PHP API
+	 * borlabsCookieApi() (Borlabs Cookie 3.2+, borlabs.io/kb/php-api-v3/) or an active plugin in the folder borlabs-cookie.
+	 * Only used for hints; what loads does not change.
+	 */
+	public static function borlabs_active(): bool {
+		$active = function_exists( 'borlabsCookieApi' );
+		if ( ! $active ) {
+			$plugins = (array) get_option( 'active_plugins', array() );
+			if ( is_multisite() ) {
+				$plugins = array_merge( $plugins, array_keys( (array) get_site_option( 'active_sitewide_plugins', array() ) ) );
+			}
+			foreach ( $plugins as $plugin ) {
+				if ( 0 === strpos( (string) $plugin, 'borlabs-cookie/' ) ) {
+					$active = true;
+					break;
+				}
+			}
+		}
+		/**
+		 * Filters whether GEODE treats Borlabs Cookie as the consent plugin of the site (hints on GEODE > Connections).
+		 *
+		 * @param bool $active Detected.
+		 */
+		return (bool) apply_filters( 'geode/analytics/borlabs', $active );
+	}
+
+	/**
 	 * A consent plugin reports to the WP Consent API: it sets the consent type (filter wp_get_consent_type) or says it
 	 * sets it in JavaScript (filter wp_consent_api_waitfor_consent_hook). Some consent plugins register these filters
 	 * for visitors only, so in the admin area this is a hint, not proof.
@@ -635,11 +665,16 @@ final class Tracking {
 		$category = self::category( $service );
 		$mode     = self::consent( $service );
 		if ( 'block' === $mode ) {
+			if ( self::borlabs_active() ) {
+				return array( 'blocked', __( 'On, but not loaded: it needs consent, and Borlabs Cookie does not report consent to the WP Consent API through which GEODE asks. Add the service in Borlabs Cookie instead.', 'geode' ) );
+			}
 			return array( 'blocked', __( 'On, but not loaded: it needs consent and GEODE found no WP Consent API to ask for it.', 'geode' ) );
 		}
 		if ( 'api' === $mode && ! self::needs_consent( $service ) ) {
 			/* translators: %s: consent category such as statistics-anonymous */
 			$state = array( 'active', sprintf( __( 'On. Loads without consent; only visitors who refused the category "%s" in the consent plugin are left out.', 'geode' ), $category ) );
+		} elseif ( 'api' === $mode && ! self::consent_plugin_found() && self::borlabs_active() ) {
+			$state = array( 'no_consent_plugin', __( 'On, but it will not load: Borlabs Cookie does not report consent to the WP Consent API. Add the service in Borlabs Cookie instead.', 'geode' ) );
 		} elseif ( 'api' === $mode && ! self::consent_plugin_found() ) {
 			/* translators: %s: consent category such as statistics */
 			$state = array( 'no_consent_plugin', sprintf( __( 'On, waits for consent to the category "%s". GEODE found no consent plugin that reports to the WP Consent API, so nothing loads until one does.', 'geode' ), $category ) );
@@ -680,10 +715,13 @@ final class Tracking {
 			return array();
 		}
 		$warnings = array();
+		$borlabs  = self::borlabs_active();
 		foreach ( self::SERVICES as $service ) {
 			$needs = 'matomo' === $service ? empty( $values['matomo_no_cookies'] ) : true;
 			if ( ! empty( $values[ $service . '_enabled' ] ) && $needs ) {
-				$warnings[] = $service . ' is switched on but will not load: it needs consent and no WP Consent API is active. Install the plugin "WP Consent API" and a consent plugin that supports it, or set consent_required to false if consent is obtained another way.';
+				$warnings[] = $borlabs
+					? $service . ' is switched on but will not load: it needs consent, and the consent plugin of this site, Borlabs Cookie, does not report to the WP Consent API. Add the service in Borlabs Cookie (it has services for Google Analytics, Google Ads and Google Tag Manager) and leave it off in GEODE.'
+					: $service . ' is switched on but will not load: it needs consent and no WP Consent API is active. Install the plugin "WP Consent API" and a consent plugin that supports it, or set consent_required to false if consent is obtained another way.';
 			}
 		}
 		return $warnings;
@@ -699,6 +737,10 @@ final class Tracking {
 	 */
 	public static function render_notice(): void {
 		$blocked = self::blocked();
+		if ( self::borlabs_active() ) {
+			self::render_borlabs_notice( $blocked );
+			return;
+		}
 		if ( ! $blocked ) {
 			return;
 		}
@@ -710,6 +752,30 @@ final class Tracking {
 			echo ' <a href="' . esc_url( admin_url( 'plugin-install.php?s=wp-consent-api&tab=search&type=term' ) ) . '">' . esc_html__( 'Find the WP Consent API', 'geode' ) . '</a>';
 		}
 		echo '</p></div>';
+	}
+
+	/**
+	 * Borlabs Cookie is active (1.4.0, PLUGIN-21): instead of "consent missing" a hint for the way Borlabs offers. Services
+	 * that need consent and wait for the WP Consent API never load with Borlabs, they belong into Borlabs' own services.
+	 * Without such services a short info only.
+	 *
+	 * @param string[] $blocked Services in state "blocked".
+	 */
+	private static function render_borlabs_notice( array $blocked ): void {
+		foreach ( self::SERVICES as $service ) {
+			if ( 'no_consent_plugin' === self::status( $service )[0] && ! in_array( $service, $blocked, true ) ) {
+				$blocked[] = $service;
+			}
+		}
+		$intro = __( 'Borlabs Cookie is active. Borlabs does not report consent to the WP Consent API, through which GEODE asks for consent, so GEODE cannot load services that need consent. Add Google Analytics, Google Ads and Google Tag Manager as services in Borlabs Cookie instead: its service library has ready-made services for them, and Borlabs sends the Google Consent Mode v2 signals itself. Plausible and Matomo without cookies need no consent and work in GEODE.', 'geode' );
+		if ( ! $blocked ) {
+			echo '<div class="notice notice-info inline geode-consent-borlabs"><p>' . esc_html( $intro ) . '</p></div>';
+			return;
+		}
+		$names = implode( ', ', array_map( array( __CLASS__, 'label' ), $blocked ) );
+		/* translators: %s: names of services, separated by commas */
+		$text = sprintf( __( '%s: switched on in GEODE, but not loaded.', 'geode' ), $names );
+		echo '<div class="notice notice-warning inline geode-consent-borlabs"><p><strong>' . esc_html( $text ) . '</strong></p><p>' . esc_html( $intro ) . ' ' . esc_html__( 'Then switch these services off here, so nothing is added twice.', 'geode' ) . '</p></div>';
 	}
 
 	/**
@@ -770,9 +836,12 @@ final class Tracking {
 	/**
 	 * State of the WP Consent API in one sentence.
 	 *
-	 * @return array{0:string,1:string} State (missing|no_consent_plugin|active) and text.
+	 * @return array{0:string,1:string} State (borlabs|missing|no_consent_plugin|active) and text.
 	 */
 	public static function consent_status(): array {
+		if ( self::borlabs_active() && ! self::consent_plugin_found() ) {
+			return array( 'borlabs', __( 'Borlabs Cookie is the consent plugin of this site and does not report to the WP Consent API. Services that need consent belong into Borlabs Cookie, see the hint above.', 'geode' ) );
+		}
 		if ( ! self::consent_api_active() ) {
 			return array( 'missing', __( 'not active. Services that need consent load only if you switch off "Load only after consent".', 'geode' ) );
 		}

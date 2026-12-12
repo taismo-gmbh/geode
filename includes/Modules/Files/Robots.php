@@ -3,10 +3,11 @@
  * robots.txt through the core filter "robots_txt". WordPress only runs that filter when no
  * physical robots.txt exists in the web root (Files::notices() reports that case).
  *
- * Standard mode: WordPress default plus other plugins' lines, own additions, one group for the AI crawlers
- *                switched to "block" (abilities).
+ * Standard mode: WordPress default plus other plugins' lines, own additions.
  * Custom mode:   the own text is the file (what the admin page edits, like Yoast's file editor).
- * Both modes:    the Sitemap line if missing, the credit comment.
+ * Both modes:    one group for the AI crawlers switched to "block" (switches on the admin page, abilities; since 1.4.0
+ *                also in custom mode, crawlers the text already blocks completely are left out), the Sitemap line if
+ *                missing, the credit comment.
  *
  * @package Geode
  */
@@ -37,8 +38,8 @@ final class Robots {
 			}
 		}
 
-		// In custom mode the text already says which crawlers are blocked.
-		$blocked = '' === trim( $custom ) ? self::blocked_agents() : array();
+		// The switches (files.bot_*) apply in both modes; a crawler the text already blocks completely is not repeated.
+		$blocked = self::blocked_agents( self::split_ai_groups( $body )['slugs'] );
 		if ( $blocked ) {
 			$group = '';
 			foreach ( $blocked as $agent ) {
@@ -86,15 +87,68 @@ final class Robots {
 		return trim( $text ) . "\n";
 	}
 
-	/** @return string[] User agents switched to "block". */
-	public static function blocked_agents(): array {
+	/**
+	 * @param string[] $skip Crawler slugs to leave out (already blocked by the text).
+	 * @return string[] User agents switched to "block".
+	 */
+	public static function blocked_agents( array $skip = array() ): array {
 		$out = array();
 		foreach ( Files::ai_bots() as $slug => $bot ) {
-			if ( 'block' === Settings::get( Files::ID, 'bot_' . $slug, 'allow' ) ) {
+			if ( 'block' === Settings::get( Files::ID, 'bot_' . $slug, 'allow' ) && ! in_array( $slug, $skip, true ) ) {
 				$out[] = $bot['agent'];
 			}
 		}
 		return $out;
+	}
+
+	/**
+	 * Splits the groups off a robots.txt text that only block known AI crawlers completely: one or more "User-agent:"
+	 * lines with AI crawlers of Files::ai_bots(), then exactly "Disallow: /", then an empty line, the next group or the
+	 * end. The admin page shows these crawlers as switches (files.bot_*) and the rest as text, so one rule is never kept
+	 * in two places. Groups with other agents or other rules stay in the text.
+	 *
+	 * @return array{text:string,slugs:string[]} Text without these groups, slugs of the crawlers they blocked.
+	 */
+	public static function split_ai_groups( string $text ): array {
+		$known = array();
+		foreach ( Files::ai_bots() as $slug => $bot ) {
+			$known[ strtolower( $bot['agent'] ) ] = $slug;
+		}
+		$lines = explode( "\n", self::normalize( $text ) );
+		$count = count( $lines );
+		$keep  = array();
+		$slugs = array();
+		for ( $i = 0; $i < $count; $i++ ) {
+			$agents = array();
+			$j      = $i;
+			while ( $j < $count && preg_match( '/^\s*user-agent\s*:\s*(\S+)\s*$/i', $lines[ $j ], $m ) ) {
+				$agents[] = strtolower( $m[1] );
+				++$j;
+			}
+			if ( ! $agents ) {
+				$keep[] = $lines[ $i ];
+				continue;
+			}
+			$pure = $j < $count && preg_match( '/^\s*disallow\s*:\s*\/\s*$/i', $lines[ $j ] )
+				&& ( $j + 1 >= $count || '' === trim( $lines[ $j + 1 ] ) || preg_match( '/^\s*user-agent\s*:/i', $lines[ $j + 1 ] ) )
+				&& ! array_diff( $agents, array_keys( $known ) );
+			if ( $pure ) {
+				foreach ( $agents as $agent ) {
+					$slugs[] = $known[ $agent ];
+				}
+				$i = $j;
+				continue;
+			}
+			for ( $k = $i; $k < $j; $k++ ) {
+				$keep[] = $lines[ $k ];
+			}
+			$i = $j - 1;
+		}
+		$out = trim( (string) preg_replace( "/\n{3,}/", "\n\n", implode( "\n", $keep ) ) );
+		return array(
+			'text'  => '' === $out ? '' : $out . "\n",
+			'slugs' => array_values( array_unique( $slugs ) ),
+		);
 	}
 
 	private static function join( string $first, string $second ): string {

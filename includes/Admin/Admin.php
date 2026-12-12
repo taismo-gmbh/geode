@@ -1,8 +1,9 @@
 <?php
 /**
  * Admin menu: overview (first steps of the Tools module, modules, link to AI access), one settings page per module,
- * the page AI access (AiAccess). Modules only declare fields; rendering, saving and logging happen here.
- * The change log has no page: it stays in the database for undo by AI agents (geode/list-changes, geode/revert-change).
+ * the change log with undo (History, since 1.4.0) and the page AI access (AiAccess). Modules only declare fields;
+ * rendering, saving and logging happen here. Agents read and undo the same log with geode/list-changes and
+ * geode/revert-change.
  *
  * @package Geode
  */
@@ -23,6 +24,7 @@ final class Admin {
 	public static function init(): void {
 		add_action( 'admin_menu', array( __CLASS__, 'menu' ) );
 		add_action( 'admin_post_geode_save', array( __CLASS__, 'handle_save' ) );
+		History::init();
 		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'enqueue' ) );
 		add_filter( 'plugin_action_links_' . plugin_basename( GEODE_FILE ), array( __CLASS__, 'action_links' ) );
 	}
@@ -74,7 +76,8 @@ final class Admin {
 				}
 			);
 		}
-		// AI access is part of the core (MCP server), not a module: always the last entry.
+		// Change log and AI access are part of the core, not modules: always the last entries.
+		History::add_page();
 		AiAccess::add_page();
 	}
 

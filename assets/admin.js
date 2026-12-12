@@ -79,21 +79,23 @@
 		update();
 	});
 
-	/* robots.txt editor: insert a group that blocks the AI crawlers of a button (skips crawlers already named). */
+	/* robots.txt page: buttons that set several AI crawler switches at once (data-geode-bots="slug,slug",
+	   data-geode-bots-value="block|allow", selects data-geode-bot="slug"). Nothing is saved before the form is sent. */
+	document.addEventListener('click', function (event) {
+		var button = event.target.closest('[data-geode-bots]');
+		if (!button) { return; }
+		event.preventDefault();
+		var value = button.getAttribute('data-geode-bots-value');
+		button.getAttribute('data-geode-bots').split(',').forEach(function (slug) {
+			var select = document.querySelector('select[data-geode-bot="' + slug + '"]');
+			if (select && !select.disabled) { select.value = value; }
+		});
+	});
+
+	/* robots.txt editor: backup of a replaced robots.txt file. */
 	(function () {
 		var area = document.getElementById('geode-robots');
 		if (!area) { return; }
-		Array.prototype.forEach.call(document.querySelectorAll('.geode-robots-insert'), function (button) {
-			button.addEventListener('click', function () {
-				var text = area.value.replace(/\s+$/, '');
-				var lines = button.getAttribute('data-agents').split(',').filter(function (agent) {
-					return !new RegExp('^\\s*user-agent:\\s*' + agent.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*$', 'im').test(text);
-				}).map(function (agent) { return 'User-agent: ' + agent; });
-				if (!lines.length) { return; }
-				area.value = text + '\n\n' + lines.join('\n') + '\nDisallow: /\n';
-				area.focus();
-			});
-		});
 		/* Backup of a replaced robots.txt file (option geode_robots_backup): load it into the editor. */
 		var backup = document.getElementById('geode-robots-backup');
 		Array.prototype.forEach.call(document.querySelectorAll('.geode-robots-restore'), function (button) {

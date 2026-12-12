@@ -25,6 +25,12 @@ final class Files extends Module {
 
 	const ID = 'files';
 
+	/**
+	 * Google-Extended: listed as training crawler, but Google also uses it for grounding answers in Gemini. Not part of
+	 * the button "Block AI training crawlers" (1.4.0), still blockable with its own switch.
+	 */
+	const GROUNDING = 'google_extended';
+
 	/** Option with the content of a replaced physical robots.txt: array( 'time' => int, 'content' => string ). */
 	const ROBOTS_BACKUP_OPT = 'geode_robots_backup';
 
@@ -154,6 +160,9 @@ final class Files extends Module {
 				$label = sprintf( __( 'AI training: %s', 'geode' ), $bot['agent'] );
 				/* translators: %s: company */
 				$help = sprintf( __( 'Operated by %s. Collects content to train AI models. Blocking it does not change your rankings in search engines.', 'geode' ), $bot['operator'] );
+				if ( self::GROUNDING === $slug ) {
+					$help = self::google_extended_hint();
+				}
 			} elseif ( 'user' === $bot['type'] ) {
 				/* translators: %s: crawler name */
 				$label = sprintf( __( 'AI search: %s', 'geode' ), $bot['agent'] );
@@ -225,6 +234,11 @@ final class Files extends Module {
 			'description' => __( '<strong>Experimental, off by default.</strong> Adds ?format=markdown to every indexable page and links it in the head. Page builders and shortcodes may produce incomplete text, page caches may serve the HTML page instead, and no search engine is known to use these versions. Check a few pages after switching it on.', 'geode' ),
 		);
 		return $fields;
+	}
+
+	/** What blocking Google-Extended means (switch description on the robots.txt page and in the settings). */
+	public static function google_extended_hint(): string {
+		return __( 'Operated by Google. Not a crawler of its own: it decides whether Google may use your content for Gemini, for training and for grounding answers with Google Search. Blocking it can keep your pages out of Gemini answers; Google Search is not affected. For this reason it is not part of the button "Block AI training crawlers".', 'geode' );
 	}
 
 	/** @return string[] Problems that stop robots.txt or llms.txt from being served. */
@@ -354,7 +368,9 @@ final class Files extends Module {
 		wp_nonce_field( 'geode_save' );
 		echo '<input type="hidden" name="action" value="geode_save" /><input type="hidden" name="geode_page" value="' . esc_attr( self::ID ) . '" />';
 		echo '<input type="hidden" name="geode_settings[robots_mode]" value="custom" />';
-		echo '<textarea id="geode-robots" name="geode_settings[robots_custom]" rows="16" class="large-text code" spellcheck="false" style="max-width:900px"' . ( $can_save ? '' : ' readonly' ) . '>' . esc_textarea( Robots::editable() ) . '</textarea>';
+		// Groups that only block AI crawlers completely are shown as switches below, not as text (Robots::split_ai_groups()).
+		$split = Robots::split_ai_groups( Robots::editable() );
+		echo '<textarea id="geode-robots" name="geode_settings[robots_custom]" rows="16" class="large-text code" spellcheck="false" style="max-width:900px"' . ( $can_save ? '' : ' readonly' ) . '>' . esc_textarea( $split['text'] ) . '</textarea>';
 		if ( Site::physical_file( 'robots.txt' ) ) {
 			echo '<p><label><input type="checkbox" name="geode_robots_replace_file" value="1" checked="checked" /> ' . esc_html__( 'Replace the robots.txt file on the server with this text (the file is deleted, its content is kept as a backup in the database).', 'geode' ) . '</label></p>';
 		}
@@ -370,34 +386,67 @@ final class Files extends Module {
 			echo '</details>';
 		}
 
-		$training = array();
-		$all      = array();
-		foreach ( self::ai_bots() as $bot ) {
-			$all[] = $bot['agent'];
-			if ( 'training' === $bot['type'] ) {
-				$training[] = $bot['agent'];
-			}
-		}
-		echo '<details style="max-width:900px;margin-top:8px"><summary style="cursor:pointer">' . esc_html__( 'Block AI crawlers', 'geode' ) . '</summary>';
-		echo '<p class="description">' . esc_html__( 'Adds a group to the text above. Training crawlers collect content for AI models; blocking them does not change search rankings. Blocking AI search crawlers can remove your pages from AI answers and their sources.', 'geode' ) . '</p>';
-		echo '<p><button type="button" class="button geode-robots-insert" data-agents="' . esc_attr( implode( ',', $training ) ) . '">' . esc_html__( 'Block AI training crawlers', 'geode' ) . '</button> ';
-		echo '<button type="button" class="button geode-robots-insert" data-agents="' . esc_attr( implode( ',', $all ) ) . '">' . esc_html__( 'Block all AI crawlers', 'geode' ) . '</button></p>';
-		echo '<table class="widefat striped"><tbody>';
-		foreach ( self::ai_bots() as $bot ) {
-			$types = array(
-				'training' => __( 'AI training', 'geode' ),
-				'search'   => __( 'AI search', 'geode' ),
-				'user'     => __( 'Fetches on a user\'s request', 'geode' ),
-			);
-			echo '<tr><td><code>' . esc_html( $bot['agent'] ) . '</code></td><td>' . esc_html( $bot['operator'] ) . '</td><td>' . esc_html( $types[ $bot['type'] ] ?? $bot['type'] ) . '</td></tr>';
-		}
-		echo '</tbody></table></details>';
+		$this->render_bot_switches( $split['slugs'], $can_save );
 		if ( $can_save ) {
 			submit_button( __( 'Save robots.txt', 'geode' ) );
 		}
 		echo '</form>';
+	}
 
-		// The buttons .geode-robots-insert are handled by assets/admin.js.
+	/**
+	 * One switch per AI crawler (settings files.bot_*, saved with the form by Admin::handle_save()). A crawler counts as
+	 * blocked if its switch says so or if the text blocked it completely before (Robots::split_ai_groups(): saving moves
+	 * that rule from the text to the switch). The buttons set several switches at once (assets/admin.js,
+	 * data-geode-bots); nothing changes before the form is saved.
+	 *
+	 * @param string[] $from_text Crawler slugs the text blocked completely.
+	 * @param bool     $can_save  The user may save the robots.txt (unfiltered_html).
+	 */
+	private function render_bot_switches( array $from_text, bool $can_save ): void {
+		$types    = array(
+			'training' => __( 'AI training', 'geode' ),
+			'search'   => __( 'AI search', 'geode' ),
+			'user'     => __( 'Fetches on a user\'s request', 'geode' ),
+		);
+		$fields   = array();
+		$training = array();
+		$all      = array();
+		foreach ( $this->settings_fields() as $field ) {
+			$fields[ $field['key'] ] = $field;
+		}
+		foreach ( self::ai_bots() as $slug => $bot ) {
+			$all[] = $slug;
+			if ( 'training' === $bot['type'] && self::GROUNDING !== $slug ) {
+				$training[] = $slug;
+			}
+		}
+		echo '<h2 id="geode-ai-crawlers">' . esc_html__( 'AI crawlers', 'geode' ) . '</h2>';
+		echo '<p class="description" style="max-width:900px">' . esc_html__( 'One switch per crawler. Crawlers set to "Block" get one group with "Disallow: /" at the end of the robots.txt, in addition to the text above. Training crawlers collect content for AI models; blocking them does not change search rankings. Blocking AI search crawlers can remove your pages from AI answers and their sources. Changes take effect when you save.', 'geode' ) . '</p>';
+		if ( $can_save ) {
+			echo '<p><button type="button" class="button" data-geode-bots="' . esc_attr( implode( ',', $training ) ) . '" data-geode-bots-value="block">' . esc_html__( 'Block AI training crawlers', 'geode' ) . '</button> ';
+			echo '<button type="button" class="button" data-geode-bots="' . esc_attr( implode( ',', $all ) ) . '" data-geode-bots-value="block">' . esc_html__( 'Block all AI crawlers', 'geode' ) . '</button> ';
+			echo '<button type="button" class="button" data-geode-bots="' . esc_attr( implode( ',', $all ) ) . '" data-geode-bots-value="allow">' . esc_html__( 'Allow all AI crawlers', 'geode' ) . '</button></p>';
+		}
+		echo '<table class="widefat striped geode-bot-switches" style="max-width:900px"><thead><tr>';
+		echo '<th scope="col">' . esc_html__( 'Crawler', 'geode' ) . '</th><th scope="col">' . esc_html__( 'Operator', 'geode' ) . '</th><th scope="col">' . esc_html__( 'Type', 'geode' ) . '</th><th scope="col">' . esc_html__( 'Access', 'geode' ) . '</th>';
+		echo '</tr></thead><tbody>';
+		foreach ( self::ai_bots() as $slug => $bot ) {
+			$key     = 'bot_' . $slug;
+			$id      = 'geode-' . self::ID . '-' . $key;
+			$blocked = 'block' === Settings::get( self::ID, $key, 'allow' ) || in_array( $slug, $from_text, true );
+			$options = (array) ( $fields[ $key ]['options'] ?? array() );
+			echo '<tr><td><label for="' . esc_attr( $id ) . '"><code>' . esc_html( $bot['agent'] ) . '</code></label>';
+			if ( self::GROUNDING === $slug ) {
+				echo '<p class="description">' . esc_html( self::google_extended_hint() ) . '</p>';
+			}
+			echo '</td><td>' . esc_html( $bot['operator'] ) . '</td><td>' . esc_html( $types[ $bot['type'] ] ?? $bot['type'] ) . '</td><td>';
+			echo '<select id="' . esc_attr( $id ) . '" name="' . esc_attr( 'geode_settings[' . $key . ']' ) . '" data-geode-bot="' . esc_attr( $slug ) . '"' . ( $can_save ? '' : ' disabled="disabled"' ) . '>';
+			foreach ( $options as $value => $label ) {
+				echo '<option value="' . esc_attr( (string) $value ) . '" ' . selected( $blocked ? 'block' : 'allow', (string) $value, false ) . '>' . esc_html( $label ) . '</option>';
+			}
+			echo '</select></td></tr>';
+		}
+		echo '</tbody></table>';
 	}
 
 	/** llms.txt: preview first, then only the fields that belong to the chosen mode. */
@@ -477,7 +526,7 @@ final class Files extends Module {
 			),
 			'geode/update-files-settings' => array(
 				'label'       => __( 'Update robots.txt, llms.txt and Markdown settings', 'geode' ),
-				'description' => 'Change settings of the files module: robots_mode, robots_extra, robots_custom, bot_* (allow|block per AI crawler), llms_mode, llms_intro, llms_outro, llms_limit, llms_custom, markdown. robots_mode "custom" with robots_custom = the whole robots.txt (what the admin page edits; bot_* are then ignored, write the groups into the text); mode "default" = WordPress default + robots_extra + one group for bot_* set to block. Unknown keys and invalid values are rejected. Free text fields (robots_extra, robots_custom, llms_custom) need the unfiltered_html capability. Returns before and after; after saving also the resulting robots.txt and llms.txt.',
+				'description' => 'Change settings of the files module: robots_mode, robots_extra, robots_custom, bot_* (allow|block per AI crawler), llms_mode, llms_intro, llms_outro, llms_limit, llms_custom, markdown. robots_mode "custom" with robots_custom = the whole robots.txt except the AI crawler switches (what the admin page edits); mode "default" = WordPress default + robots_extra. In both modes one group "Disallow: /" is appended for every bot_* set to block, unless the text already blocks that crawler completely (since 1.4.0; before, custom mode ignored bot_*). Unknown keys and invalid values are rejected. Free text fields (robots_extra, robots_custom, llms_custom) need the unfiltered_html capability. Returns before and after; after saving also the resulting robots.txt and llms.txt.',
 				'capability'  => Installer::CAP_MANAGE,
 				'idempotent'  => true,
 				'input'       => array(

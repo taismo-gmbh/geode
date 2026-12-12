@@ -2,6 +2,8 @@
 /**
  * Frontend output of the Meta module: document title, robots (through the core wp_robots filter),
  * and on "geode/head" the description, canonical, Open Graph and Twitter tags.
+ * Themes without add_theme_support( 'title-tag' ) print the title with wp_title() themselves; for them the title also
+ * comes through the wp_title filter (1.4.0, priority 15 like Yoast SEO).
  *
  * @package Geode
  */
@@ -14,6 +16,7 @@ final class Frontend {
 
 	public static function init(): void {
 		add_filter( 'pre_get_document_title', array( __CLASS__, 'document_title' ), 20 );
+		add_filter( 'wp_title', array( __CLASS__, 'wp_title' ), 15, 3 );
 		add_filter( 'wp_robots', array( __CLASS__, 'robots' ), 20 );
 		add_action( 'wp', array( __CLASS__, 'remove_core_canonical' ), 99 );
 		add_action( 'geode/head', array( __CLASS__, 'head' ), 10 );
@@ -41,6 +44,40 @@ final class Frontend {
 		}
 		$data = Resolver::current();
 		return '' !== $data['title'] ? esc_html( $data['title'] ) : $title;
+	}
+
+	/**
+	 * Title for themes without title-tag support, which print the title tag themselves with wp_title( '&raquo;' ).
+	 * Returns the same title as document_title(); separator and position of the theme are ignored, otherwise the title
+	 * would start with " &raquo; ". With title-tag support core prints the title tag and wp_title() calls of the theme
+	 * stay untouched. Not in feeds (active()).
+	 *
+	 * @param string $title       Title from core and earlier filters.
+	 * @param string $sep         Separator of the theme (ignored).
+	 * @param string $seplocation Position of the separator (ignored).
+	 */
+	public static function wp_title( $title, $sep = '', $seplocation = '' ) {
+		if ( self::theme_supports_title_tag() || ! self::active() ) {
+			return $title;
+		}
+		$data = Resolver::current();
+		return '' !== $data['title'] ? esc_html( $data['title'] ) : $title;
+	}
+
+	/**
+	 * False if the active theme prints the title itself with wp_title(): no add_theme_support( 'title-tag' ) and no block
+	 * theme. Block themes declare no title-tag support, but core prints their title tag with wp_get_document_title()
+	 * (_block_template_render_title_tag()), so they count as supporting it.
+	 */
+	public static function theme_supports_title_tag(): bool {
+		$supported = current_theme_supports( 'title-tag' ) || wp_is_block_theme();
+		/**
+		 * Filters whether the theme lets core print the title tag (title-tag support or block theme). False: GEODE also
+		 * sets its title through the wp_title filter and the overview says so.
+		 *
+		 * @param bool $supported Detected.
+		 */
+		return (bool) apply_filters( 'geode/meta/theme_title_tag', $supported );
 	}
 
 	/**
